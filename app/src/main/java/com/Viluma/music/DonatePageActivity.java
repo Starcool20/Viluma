@@ -12,8 +12,10 @@ import com.android.billingclient.api.BillingClient;
 import com.android.billingclient.api.BillingClientStateListener;
 import com.android.billingclient.api.BillingFlowParams;
 import com.android.billingclient.api.BillingResult;
+import com.android.billingclient.api.ConsumeParams;
 import com.android.billingclient.api.PendingPurchasesParams;
 import com.android.billingclient.api.ProductDetails;
+import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
 import com.google.android.material.button.*;
@@ -28,20 +30,30 @@ public class DonatePageActivity extends AppCompatActivity {
 	private MaterialButton $10;
 	private MaterialButton $50;
 	private MaterialButton $100;
+	private BillingClient billingClient;
 	private final PurchasesUpdatedListener purchasesUpdatedListener = (billingResult, purchases) -> {
 		if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK
 				&& purchases != null) {
-			hideDialog();
+			for (Purchase purchase : purchases) {
+				if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+					// Consume purchase so it can be bought again
+					ConsumeParams consumeParams = ConsumeParams.newBuilder()
+							.setPurchaseToken(purchase.getPurchaseToken())
+							.build();
+
+					billingClient.consumeAsync(consumeParams, (consumeResult, purchaseToken) -> hideDialog());
+				} else {
+					hideDialog();
+				}
+			}
 		} else if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED) {
-			// Handle an error caused by a user canceling the purchase flow.
+			// User cancelled the purchase flow
 			hideDialog();
 		} else {
-			// Handle any other error codes.
+			// Handle other error codes
 			hideDialog();
 		}
-    };
-
-	private BillingClient billingClient;
+	};
 
 	@Override
 	protected void onCreate(Bundle _savedInstanceState) {
