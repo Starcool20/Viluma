@@ -18,6 +18,7 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryPurchasesParams;
 import com.google.android.material.button.*;
 import com.google.common.collect.ImmutableList;
 
@@ -134,7 +135,7 @@ public class DonatePageActivity extends AppCompatActivity {
 				.build();
 
 // Launch the billing flow
-		final BillingResult billingResult = billingClient.launchBillingFlow(DonatePageActivity.this, billingFlowParams);
+		billingClient.launchBillingFlow(DonatePageActivity.this, billingFlowParams);
 	}
 
 	private void initBillingClient(){
@@ -150,6 +151,7 @@ public class DonatePageActivity extends AppCompatActivity {
 				if (billingResult.getResponseCode() ==  BillingClient.BillingResponseCode.OK) {
 					// The BillingClient is ready. You can query purchases here.
 					showToast("In-app purchase is ready");
+					handleUnconsumedPurchases();
 				}
 			}
 			@Override
@@ -157,6 +159,29 @@ public class DonatePageActivity extends AppCompatActivity {
 				// Try to restart the connection on the next request to
 				// Google Play by calling the startConnection() method.
 				showToast("In-app purchase is not ready");
+			}
+		});
+	}
+
+	private void handleUnconsumedPurchases() {
+		QueryPurchasesParams queryParams = QueryPurchasesParams.newBuilder()
+				.setProductType(BillingClient.ProductType.INAPP)
+				.build();
+
+		billingClient.queryPurchasesAsync(queryParams, (billingResult, purchasesList) -> {
+			if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK && !purchasesList.isEmpty()) {
+				for (Purchase purchase : purchasesList) {
+					if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED && !purchase.isAcknowledged()) {
+						// For consumable products, consume them
+						ConsumeParams consumeParams = ConsumeParams.newBuilder()
+								.setPurchaseToken(purchase.getPurchaseToken())
+								.build();
+
+						billingClient.consumeAsync(consumeParams, (consumeResult, outToken) -> {
+							// Optionally handle the result
+						});
+					}
+				}
 			}
 		});
 	}
